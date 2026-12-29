@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Retail Intelligence Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Segoe UI, sans-serif;
+      background: radial-gradient(circle at top, #172554, #090d16 70%);
+      color: #f8fafc;
+      padding: 32px;
+    }
+    .wrap { max-width: 1040px; margin: auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    button {
+      background: #2563eb; color: #fff; border: 0; padding: 10px 18px;
+      border-radius: 10px; cursor: pointer; font-weight: 600;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0;
+    }
+    .card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px); border-radius: 16px; padding: 20px;
+    }
+    .label { color: #94a3b8; font-size: 13px; }
+    .val { font-size: 26px; font-weight: 700; margin-top: 8px; }
+    table {
+      width: 100%; border-collapse: collapse;
+      background: rgba(255,255,255,0.04); border-radius: 14px; overflow: hidden;
+    }
+    th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    th { color: #93c5fd; font-size: 13px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Enterprise Retail Intelligence</h1>
+        <div class="label">Bronze -> Silver -> Gold -> SQLite Warehouse</div>
+      </div>
+      <button id="refreshBtn" onclick="refreshData()">Re-run ETL & Sync</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Total Revenue</div>
+        <div class="val" id="rev">₹{{ "{:,.0f}".format(kpis.total_order_amount or 0) }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Orders (Silver)</div>
+        <div class="val" id="orders">{{ kpis.silver_counts.orders or 0 }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Failed Payments</div>
+        <div class="val" id="failed">{{ kpis.payment_status_breakdown.FAILED or 0 }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Low-Stock Alerts</div>
+        <div class="val" id="stock">{{ kpis.low_stock_alert_count or 0 }}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>City</th>
+          <th>Revenue</th>
+          <th>Orders</th>
+          <th>Failed</th>
+          <th>Failure Rate</th>
+        </tr>
+      </thead>
+      <tbody id="cityBody">
+        {% for c in cities %}
+        <tr>
+          <td>{{ c.city }}</td>
+          <td>₹{{ "{:,.0f}".format(c.revenue) }}</td>
+          <td>{{ c.total_orders }}</td>
+          <td>{{ c.failed_payments }}</td>
+          <td>{{ c.failure_rate }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    async function refreshData() {
+      const btn = document.getElementById("refreshBtn");
+      btn.textContent = "Refreshing...";
+      const res = await fetch("/api/refresh", { method: "POST" });
+      const data = await res.json();
+      if (data.status === "ok") {
+        document.getElementById("rev").textContent = "₹" + Number(data.kpis.total_order_amount || 0).toLocaleString();
+        document.getElementById("orders").textContent = data.kpis.silver_counts.orders || 0;
+        document.getElementById("failed").textContent = (data.kpis.payment_status_breakdown && data.kpis.payment_status_breakdown.FAILED) || 0;
+        document.getElementById("stock").textContent = data.kpis.low_stock_alert_count || 0;
+        const tbody = document.getElementById("cityBody");
+        tbody.innerHTML = data.cities.map(c => `
+          <tr>
+            <td>${c.city}</td>
+            <td>₹${Number(c.revenue).toLocaleString()}</td>
+            <td>${c.total_orders}</td>
+            <td>${c.failed_payments}</td>
+            <td>${c.failure_rate}%</td>
+          </tr>
+        `).join("");
+      }
+      btn.textContent = "Re-run ETL & Sync";
+    }
+  </script>
+</body>
+</html>
