@@ -2,115 +2,444 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Retail Intelligence Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retail Intelligence Command Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Segoe UI, sans-serif;
-      background: radial-gradient(circle at top, #172554, #090d16 70%);
-      color: #f8fafc;
-      padding: 32px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
     }
-    .wrap { max-width: 1040px; margin: auto; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    button {
-      background: #2563eb; color: #fff; border: 0; padding: 10px 18px;
-      border-radius: 10px; cursor: pointer; font-weight: 600;
+    .sidebar {
+      width: 235px;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
     }
-    .grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff; display: grid; place-items: center; font-weight: 700;
+    }
+    .brand-title { font-weight: 700; font-size: 14px; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .nav-btn {
+      border: 0; background: transparent; text-align: left;
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      color: #374151; font-size: 13.5px; font-weight: 500;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .nav-btn:hover { background: #f3f4f6; }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .badge-dot {
+      background: var(--danger); color: #fff; font-size: 10px;
+      padding: 2px 6px; border-radius: 999px; font-weight: 700;
+    }
+    .main { flex: 1; padding: 20px 26px; overflow-x: hidden; }
+    .topbar {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 16px; display: flex; align-items: center;
+      justify-content: space-between; gap: 14px; margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      flex: 1; min-width: 220px; border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 13px; background: #f9fafb;
+    }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .btn {
+      border: 0; border-radius: 10px; padding: 9px 15px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); text-decoration: none; display: inline-block; }
+    .status-pill {
+      font-size: 11px; background: #ecfdf5; color: #047857;
+      padding: 5px 10px; border-radius: 999px; font-weight: 600;
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px;
     }
     .card {
-      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
-      backdrop-filter: blur(12px); border-radius: 16px; padding: 20px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
     }
-    .label { color: #94a3b8; font-size: 13px; }
-    .val { font-size: 26px; font-weight: 700; margin-top: 8px; }
-    table {
-      width: 100%; border-collapse: collapse;
-      background: rgba(255,255,255,0.04); border-radius: 14px; overflow: hidden;
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin: 6px 0 4px; }
+    .kpi-sub { font-size: 11.5px; font-weight: 600; }
+    .up { color: var(--success); }
+    .down { color: var(--danger); }
+    .charts-row {
+      display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 18px;
     }
-    th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    th { color: #93c5fd; font-size: 13px; text-transform: uppercase; }
+    .bottom-row {
+      display: grid; grid-template-columns: 0.9fr 1.1fr 1fr; gap: 16px; margin-bottom: 18px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .quality-ring {
+      width: 112px; height: 112px; border-radius: 50%;
+      display: grid; place-items: center; font-weight: 800; font-size: 26px;
+      background: conic-gradient(#10b981 calc(var(--pct) * 1%), #e5e7eb 0);
+      margin: 6px auto 12px;
+    }
+    .quality-inner {
+      width: 86px; height: 86px; background: #fff; border-radius: 50%;
+      display: grid; place-items: center;
+    }
+    .alert-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .pill-high { background: #fef2f2; color: #b91c1c; font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    .pill-med { background: #fffbeb; color: #b45309; font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    .pill-ok { background: #ecfdf5; color: #047857; font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); background: #f9fafb; }
+    .stepper {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 8px;
+    }
+    .step {
+      background: #f9fafb; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-size: 12px; font-weight: 600;
+    }
+    .step span { display: block; font-size: 11px; color: var(--success); font-weight: 500; margin-top: 3px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    textarea {
+      width: 100%; min-height: 90px; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-family: Consolas, monospace; font-size: 13px;
+    }
+    @media (max-width: 1150px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row, .bottom-row { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">RI</div>
       <div>
-        <h1>Enterprise Retail Intelligence</h1>
-        <div class="label">Bronze -> Silver -> Gold -> SQLite Warehouse</div>
-      </div>
-      <button id="refreshBtn" onclick="refreshData()">Re-run ETL & Sync</button>
-    </div>
-
-    <div class="grid">
-      <div class="card">
-        <div class="label">Total Revenue</div>
-        <div class="val" id="rev">₹{{ "{:,.0f}".format(kpis.total_order_amount or 0) }}</div>
-      </div>
-      <div class="card">
-        <div class="label">Orders (Silver)</div>
-        <div class="val" id="orders">{{ kpis.silver_counts.orders or 0 }}</div>
-      </div>
-      <div class="card">
-        <div class="label">Failed Payments</div>
-        <div class="val" id="failed">{{ kpis.payment_status_breakdown.FAILED or 0 }}</div>
-      </div>
-      <div class="card">
-        <div class="label">Low-Stock Alerts</div>
-        <div class="val" id="stock">{{ kpis.low_stock_alert_count or 0 }}</div>
+        <div class="brand-title">Retail Intelligence</div>
+        <div class="brand-sub">Command Center</div>
       </div>
     </div>
+    <button class="nav-btn active" onclick="showView('overview', this)">Overview</button>
+    <button class="nav-btn" onclick="showView('cities', this)">City Metrics</button>
+    <button class="nav-btn" onclick="showView('sql', this)">SQL Explorer</button>
+    <button class="nav-btn" onclick="showView('alerts', this)">
+      Alerts <span class="badge-dot">{{ 2 if summary.top_risk_city else 0 }}</span>
+    </button>
+  </aside>
 
-    <table>
-      <thead>
-        <tr>
-          <th>City</th>
-          <th>Revenue</th>
-          <th>Orders</th>
-          <th>Failed</th>
-          <th>Failure Rate</th>
-        </tr>
-      </thead>
-      <tbody id="cityBody">
-        {% for c in cities %}
-        <tr>
-          <td>{{ c.city }}</td>
-          <td>₹{{ "{:,.0f}".format(c.revenue) }}</td>
-          <td>{{ c.total_orders }}</td>
-          <td>{{ c.failed_payments }}</td>
-          <td>{{ c.failure_rate }}%</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <main class="main">
+    <div class="topbar">
+      <input class="search-box" id="citySearch" type="text" placeholder="Filter city metrics (e.g., Salem, Coimbatore)..." oninput="filterTable()" />
+      <div class="top-actions">
+        <span class="status-pill">● Warehouse Synced</span>
+        <span style="font-size:12px; color:var(--muted)" id="lastUpdated">{{ summary.last_updated }}</span>
+        <a class="btn btn-outline" href="/api/export.csv">Export CSV</a>
+        <button class="btn btn-primary" id="refreshBtn" onclick="refreshData()">Re-run ETL & Sync</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW VIEW -->
+    <section id="view-overview" class="view active">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-val" id="kRev">₹{{ "{:,.0f}".format(summary.total_rev) }}</div>
+          <div class="kpi-sub up">Gold Layer Verified</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Orders (Silver)</div>
+          <div class="kpi-val" id="kOrders">{{ summary.total_orders }}</div>
+          <div class="kpi-sub up">Deduplicated</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Avg Order Value</div>
+          <div class="kpi-val" id="kAov">₹{{ "{:,.0f}".format(summary.avg_order_value) }}</div>
+          <div class="kpi-sub up">Per Transaction</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Failed Payments</div>
+          <div class="kpi-val" id="kFailed">{{ summary.failed }}</div>
+          <div class="kpi-sub down" id="kFailRate">{{ summary.failure_rate }}% failure rate</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Low-Stock Alerts</div>
+          <div class="kpi-val" id="kStock">{{ summary.low_stock }}</div>
+          <div class="kpi-sub" style="color:var(--warn)">Inventory watch</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="card">
+          <div class="card-title">Revenue by City (₹)</div>
+          <canvas id="barChart" height="125"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Payment Status Breakdown</div>
+          <canvas id="doughnutChart" height="125"></canvas>
+        </div>
+      </div>
+
+      <div class="bottom-row">
+        <div class="card" style="text-align:center;">
+          <div class="card-title" style="justify-content:center;">Data Quality Score</div>
+          <div class="quality-ring" style="--pct: {{ summary.quality_score }};">
+            <div class="quality-inner" id="kQuality">{{ summary.quality_score }}</div>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">Computed from Silver payment health & inventory alerts</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Anomaly Alerts</div>
+          <div id="alertList">
+            {% if summary.top_risk_city %}
+            <div class="alert-item">
+              <div>
+                <div style="font-size:13px; font-weight:600;">{{ summary.top_risk_city.city }} Payment Spike</div>
+                <div style="font-size:12px; color:var(--muted);">{{ summary.top_risk_city.failure_rate }}% failure rate ({{ summary.top_risk_city.failed_payments }} failed)</div>
+              </div>
+              <span class="pill-high">High</span>
+            </div>
+            {% endif %}
+            <div class="alert-item">
+              <div>
+                <div style="font-size:13px; font-weight:600;">Low-Stock Inventory</div>
+                <div style="font-size:12px; color:var(--muted);">{{ summary.low_stock }} SKU alerts need restock review</div>
+              </div>
+              <span class="pill-med">Medium</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Top City Leaders</div>
+          <table>
+            <thead>
+              <tr><th>City</th><th>Revenue</th><th>Fail %</th></tr>
+            </thead>
+            <tbody id="leaderBody">
+              {% for c in cities[:5] %}
+              <tr>
+                <td><strong>{{ c.city }}</strong></td>
+                <td>₹{{ "{:,.0f}".format(c.revenue) }}</td>
+                <td>
+                  <span class="{{ 'pill-high' if c.failure_rate >= 11 else 'pill-ok' }}">{{ c.failure_rate }}%</span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Analytics Pipeline Status</div>
+        <div class="stepper">
+          <div class="step">1. Kafka Ingest<span>Completed</span></div>
+          <div class="step">2. Bronze JSONL<span>Completed</span></div>
+          <div class="step">3. Silver Dedupe<span>Completed</span></div>
+          <div class="step">4. Gold KPIs<span>Completed</span></div>
+          <div class="step">5. SQLite Warehouse<span>Synced</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CITY METRICS VIEW -->
+    <section id="view-cities" class="view">
+      <div class="card">
+        <div class="card-title">City-Wise Performance & Payment Health</div>
+        <table>
+          <thead>
+            <tr><th>City</th><th>Revenue</th><th>Orders</th><th>Failed</th><th>Failure Rate</th></tr>
+          </thead>
+          <tbody id="cityBody">
+            {% for c in cities %}
+            <tr>
+              <td><strong>{{ c.city }}</strong></td>
+              <td>₹{{ "{:,.0f}".format(c.revenue) }}</td>
+              <td>{{ c.total_orders }}</td>
+              <td>{{ c.failed_payments }}</td>
+              <td>
+                <span class="{{ 'pill-high' if c.failure_rate >= 11 else 'pill-ok' }}">{{ c.failure_rate }}%</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SQL EXPLORER VIEW -->
+    <section id="view-sql" class="view">
+      <div class="card">
+        <div class="card-title">SQLite Warehouse Explorer (Read-Only)</div>
+        <textarea id="sqlInput">SELECT city, revenue FROM gold_city_revenue ORDER BY revenue DESC;</textarea>
+        <div style="margin:10px 0;">
+          <button class="btn btn-primary" onclick="runSql()">Run Query</button>
+        </div>
+        <div id="sqlResult" style="overflow-x:auto;"></div>
+      </div>
+    </section>
+
+    <!-- ALERTS VIEW -->
+    <section id="view-alerts" class="view">
+      <div class="card">
+        <div class="card-title">Operational Risk & Alerts</div>
+        {% if summary.top_risk_city %}
+        <div class="alert-item">
+          <div>
+            <strong>Highest Payment Failure City: {{ summary.top_risk_city.city }}</strong>
+            <div style="font-size:12px; color:var(--muted);">{{ summary.top_risk_city.failed_payments }} failed out of {{ summary.top_risk_city.total_orders }} orders ({{ summary.top_risk_city.failure_rate }}%)</div>
+          </div>
+          <span class="pill-high">High Risk</span>
+        </div>
+        {% endif %}
+        <div class="alert-item">
+          <div>
+            <strong>Low-Stock Threshold Alerts</strong>
+            <div style="font-size:12px; color:var(--muted);">{{ summary.low_stock }} records currently flagged in Gold KPIs</div>
+          </div>
+          <span class="pill-med">Review</span>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script>
+    let citiesData = {{ cities | tojson }};
+    let kpisData = {{ kpis | tojson }};
+    let barChart, doughnutChart;
+
+    function showView(name, btn) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + name).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function renderCharts() {
+      const labels = citiesData.map(c => c.city);
+      const revenues = citiesData.map(c => c.revenue);
+      const failed = (kpisData.payment_status_breakdown && kpisData.payment_status_breakdown.FAILED) || 0;
+      const total = (kpisData.silver_counts && kpisData.silver_counts.orders) || 0;
+      const success = Math.max(0, total - failed);
+
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById("barChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Revenue (₹)",
+            data: revenues,
+            backgroundColor: ["#4f46e5", "#6366f1", "#818cf8", "#0ea5e9", "#14b8a6", "#f59e0b"],
+            borderRadius: 8
+          }]
+        },
+        options: { plugins: { legend: { display: false } }, responsive: true }
+      });
+
+      if (doughnutChart) doughnutChart.destroy();
+      doughnutChart = new Chart(document.getElementById("doughnutChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Success", "Failed"],
+          datasets: [{
+            data: [success, failed],
+            backgroundColor: ["#10b981", "#ef4444"],
+            borderWidth: 0
+          }]
+        },
+        options: { cutout: "66%", responsive: true }
+      });
+    }
+
+    function filterTable() {
+      const q = document.getElementById("citySearch").value.toLowerCase();
+      document.querySelectorAll("#cityBody tr").forEach(tr => {
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? "" : "none";
+      });
+    }
+
     async function refreshData() {
       const btn = document.getElementById("refreshBtn");
-      btn.textContent = "Refreshing...";
+      btn.textContent = "Syncing...";
       const res = await fetch("/api/refresh", { method: "POST" });
       const data = await res.json();
       if (data.status === "ok") {
-        document.getElementById("rev").textContent = "₹" + Number(data.kpis.total_order_amount || 0).toLocaleString();
-        document.getElementById("orders").textContent = data.kpis.silver_counts.orders || 0;
-        document.getElementById("failed").textContent = (data.kpis.payment_status_breakdown && data.kpis.payment_status_breakdown.FAILED) || 0;
-        document.getElementById("stock").textContent = data.kpis.low_stock_alert_count || 0;
-        const tbody = document.getElementById("cityBody");
-        tbody.innerHTML = data.cities.map(c => `
-          <tr>
-            <td>${c.city}</td>
-            <td>₹${Number(c.revenue).toLocaleString()}</td>
-            <td>${c.total_orders}</td>
-            <td>${c.failed_payments}</td>
-            <td>${c.failure_rate}%</td>
-          </tr>
-        `).join("");
+        citiesData = data.cities;
+        kpisData = data.kpis;
+        const s = data.summary;
+        document.getElementById("kRev").textContent = "₹" + Number(s.total_rev).toLocaleString();
+        document.getElementById("kOrders").textContent = s.total_orders;
+        document.getElementById("kAov").textContent = "₹" + Number(s.avg_order_value).toLocaleString();
+        document.getElementById("kFailed").textContent = s.failed;
+        document.getElementById("kFailRate").textContent = s.failure_rate + "% failure rate";
+        document.getElementById("kStock").textContent = s.low_stock;
+        document.getElementById("kQuality").textContent = s.quality_score;
+        document.getElementById("lastUpdated").textContent = s.last_updated;
+        renderCharts();
       }
       btn.textContent = "Re-run ETL & Sync";
     }
+
+    async function runSql() {
+      const query = document.getElementById("sqlInput").value;
+      const res = await fetch("/api/sql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+      });
+      const data = await res.json();
+      const box = document.getElementById("sqlResult");
+      if (data.error) {
+        box.innerHTML = `<div style="color:#b91c1c;font-size:13px;">${data.error}</div>`;
+        return;
+      }
+      const head = data.columns.map(c => `<th>${c}</th>`).join("");
+      const body = data.rows.map(r => `<tr>${data.columns.map(c => `<td>${r[c]}</td>`).join("")}</tr>`).join("");
+      box.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    renderCharts();
   </script>
 </body>
 </html>

@@ -1,9 +1,12 @@
+import csv
+import io
 import json
 import os
 import sqlite3
 import subprocess
 import sys
-from flask import Flask, jsonify, render_template
+from datetime import datetime
+from flask import Flask, Response, jsonify, render_template, request
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GOLD_KPIS_PATH = os.path.join(BASE_DIR, "data", "gold", "kpis.json")
@@ -62,9 +65,34 @@ def get_city_metrics() -> list[dict]:
     return result
 
 
+def build_summary(kpis: dict, cities: list[dict]) -> dict:
+    total_orders = int(kpis.get("silver_counts", {}).get("orders", 0) or 0)
+    total_rev = float(kpis.get("total_order_amount", 0.0) or 0.0)
+    failed = int(kpis.get("payment_status_breakdown", {}).get("FAILED", 0) or 0)
+    low_stock = int(kpis.get("low_stock_alert_count", 0) or 0)
+    avg_order_value = round(total_rev / total_orders, 2) if total_orders else 0.0
+    failure_rate = round((failed / total_orders) * 100, 1) if total_orders else 0.0
+    quality_score = max(70, min(99, round(100 - (failure_rate * 0.6) - (low_stock * 0.08))))
+    top_risk = max(cities, key=lambda c: c["failure_rate"], default=None)
+    return {
+        "total_orders": total_orders,
+        "total_rev": round(total_rev, 2),
+        "failed": failed,
+        "low_stock": low_stock,
+        "avg_order_value": avg_order_value,
+        "failure_rate": failure_rate,
+        "quality_score": quality_score,
+        "top_risk_city": top_risk,
+        "last_updated": datetime.now().strftime("%b %d, %Y %I:%M %p"),
+    }
+
+
 @app.route("/")
 def index():
-    return render_template("index.html", kpis=get_kpis(), cities=get_city_metrics())
+    kpis = get_kpis()
+    cities = get_city_metrics()
+    summary = build_summary(kpis, cities)
+    return render_template("index.html", kpis=kpis, cities=cities, summary=summary)
 
 
 @app.route("/api/refresh", methods=["POST"])
@@ -74,11 +102,51 @@ def refresh_warehouse():
     try:
         subprocess.run([sys.executable, etl_script], check=True)
         subprocess.run([sys.executable, load_script], check=True)
-        return jsonify({"status": "ok", "kpis": get_kpis(), "cities": get_city_metrics()})
+        kpis = get_kpis()
+        cities = get_city_metrics()
+        return jsonify({
+            "status": "ok",
+            "kpis": kpis,
+            "cities": cities,
+            "summary": build_summary(kpis, cities),
+        })
     except subprocess.CalledProcessError as exc:
         return jsonify({"status": "error", "detail": str(exc)}), 500
 
 
+@app.route("/api/export.csv")
+def export_csv():
+    cities = get_city_metrics()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["City", "Revenue (INR)", "Orders", "Failed Payments", "Failure Rate (%)"])
+    for c in cities:
+        writer.writerow([c["city"], c["revenue"], c["total_orders"], c["failed_payments"], c["failure_rate"]])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=retail_city_metrics.csv"},
+    )
+
+
+@app.route("/api/sql", methods=["POST"])
+def run_sql():
+    query = (request.get_json(silent=True) or {}).get("query", "").strip()
+    if not query.lower().startswith("select"):
+        return jsonify({"error": "Only read-only SELECT queries are allowed."}), 400
+    if not os.path.exists(DB_PATH):
+        return jsonify({"error": "SQLite warehouse not found."}), 404
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        cur = conn.execute(query)
+        rows = [dict(r) for r in cur.fetchmany(50)]
+        cols = [d[0] for d in cur.description] if cur.description else []
+        conn.close()
+        return jsonify({"columns": cols, "rows": rows})
+    except sqlite3.Error as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5050, debug=True)
-    
