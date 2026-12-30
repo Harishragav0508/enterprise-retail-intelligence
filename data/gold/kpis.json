@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-12-30T04:54:45.611754+00:00",
+  "silver_counts": {
+    "orders": 565,
+    "payments": 565,
+    "inventory": 565
+  },
+  "total_order_amount": 4449105.0,
+  "payment_status_breakdown": {
+    "SUCCESS": 479,
+    "FAILED": 56,
+    "PENDING": 30
+  },
+  "low_stock_alert_count": 35
+}
